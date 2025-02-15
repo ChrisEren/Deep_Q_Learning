@@ -1,0 +1,82 @@
+cartpole1:
+  env_id: CartPole-v1
+  replay_memory_size: 100000
+  mini_batch_size: 32
+  epsilon_init: 1
+  epsilon_decay: 0.9999
+  epsilon_min: 0.05
+  network_sync_rate: 10
+  learning_rate: 0.001
+  discount_factor_gamma: 0.99
+  max_episode: 40000
+  fc1_nodes: 10
+  enable_double_dqn: False
+  enable_dueling_dqn: False
+
+flappybird_dqn:
+  env_id: FlappyBird-v0
+  replay_memory_size: 100000
+  mini_batch_size: 32
+  epsilon_init: 1
+  epsilon_decay: 0.9999
+  epsilon_min: 0.05
+  network_sync_rate: 1000
+  learning_rate: 0.0001
+  discount_factor_gamma: 0.99
+  max_episode: 200000
+  fc1_nodes: 256
+  enable_double_dqn: False
+  enable_dueling_dqn: False
+  env_make_params:
+    use_lidar: False
+
+flappybird_double:
+  env_id: FlappyBird-v0
+  replay_memory_size: 100000
+  mini_batch_size: 32
+  epsilon_init: 1
+  epsilon_decay: 0.9999
+  epsilon_min: 0.05
+  network_sync_rate: 1000
+  learning_rate: 0.0001
+  discount_factor_gamma: 0.99
+  max_episode: 200000
+  fc1_nodes: 256
+  enable_double_dqn: True
+  enable_dueling_dqn: False
+  env_make_params:
+    use_lidar: False
+
+flappybird_dueling:
+  env_id: FlappyBird-v0
+  replay_memory_size: 100000
+  mini_batch_size: 32
+  epsilon_init: 1
+  epsilon_decay: 0.9999
+  epsilon_min: 0.05
+  network_sync_rate: 1000
+  learning_rate: 0.0001
+  discount_factor_gamma: 0.99
+  max_episode: 200000
+  fc1_nodes: 256
+  enable_double_dqn: False
+  enable_dueling_dqn: True
+  env_make_params:
+    use_lidar: False
+
+flappybird_best:
+  env_id: FlappyBird-v0
+  replay_memory_size: 100000
+  mini_batch_size: 32
+  epsilon_init: 1
+  epsilon_decay: 0.9999
+  epsilon_min: 0.05
+  network_sync_rate: 1000
+  learning_rate: 0.0001
+  discount_factor_gamma: 0.99
+  max_episode: 150000
+  fc1_nodes: 256
+  enable_double_dqn: True
+  enable_dueling_dqn: True
+  env_make_params:
+    use_lidar: False
