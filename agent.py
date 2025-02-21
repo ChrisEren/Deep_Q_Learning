@@ -30,6 +30,7 @@ class Agent:
         self.env_id = hyperparameters["env_id"]
         self.replay_memory_size = hyperparameters["replay_memory_size"]
         self.mini_batch_size = hyperparameters["mini_batch_size"]
+        self.num_updates_per_step = hyperparameters["num_updates_per_step"]
         self.epsilon_init = hyperparameters["epsilon_init"]
         self.epsilon_decay = hyperparameters["epsilon_decay"]
         self.epsilon_min = hyperparameters["epsilon_min"]
@@ -121,46 +122,79 @@ class Agent:
                 if is_training:
                     # Save experience to memory
                     memory.append((state, action, new_state, reward, terminated))
+                    
+                    if len(memory) > self.mini_batch_size:
+                        for _ in range(self.num_updates_per_step):
+                            mini_batch = memory.sample(self.mini_batch_size)
+                            self.optimize(mini_batch, policy_dqn, target_dqn)
+                        
+                        # Decay epsilon
+                        epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
+                        epsilon_history.append(epsilon)
+                        
+                        # Copy policy network to target network
+                        step_count += 1
+                        if step_count > self.network_sync_rate:
+                            target_dqn.load_state_dict(policy_dqn.state_dict())
+                            step_count = 0
 
-                    # Increment step count
-                    step_count += 1
-
-                # Move to new state
                 state = new_state
 
             rewards_per_episode.append(episode_reward)
 
-            # Save model when new best reward is obtained
-            if is_training:
-                if episode % 1000 == 0:
-                    log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
-                    print(log_message)
-                    with open(self.LOG_FILE, "a") as file:
-                        file.write(log_message + '\n')
+            if is_training and episode % 1000 == 0:
+                log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
+                print(log_message)
+                with open(self.LOG_FILE, "a") as file:
+                    file.write(log_message + '\n')
+                torch.save(policy_dqn.state_dict(), self.MODEL_FILE)
 
-                    torch.save(policy_dqn.state_dict(), self.MODEL_FILE)
-                
-                # Update graph
+            if is_training:
                 current_time = datetime.now()
                 if current_time - last_graph_update_time > timedelta(seconds=10):
                     self.save_graph(rewards_per_episode, epsilon_history)
                     last_graph_update_time = current_time
 
-                # If enough experience has been collected
-                if len(memory) > self.mini_batch_size:
-                    # Sample experience from memory
-                    mini_batch = memory.sample(self.mini_batch_size)
-                    self.optimize(mini_batch, policy_dqn, target_dqn)
+        env.close()      
+              
+                    # Increment step count
+            #         step_count += 1
 
-                    # Decay epsilon
-                    epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
-                    epsilon_history.append(epsilon)
+            #     # Move to new state
+            #     state = new_state
 
-                    # Copy policy network to target network
-                    if step_count > self.network_sync_rate:
-                        target_dqn.load_state_dict(policy_dqn.state_dict())
-                        step_count = 0
-        env.close()
+            # rewards_per_episode.append(episode_reward)
+
+            # Save model when new best reward is obtained
+            # if is_training:
+            #     if episode % 1000 == 0:
+            #         log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
+            #         print(log_message)
+            #         with open(self.LOG_FILE, "a") as file:
+            #             file.write(log_message + '\n')
+
+            #         torch.save(policy_dqn.state_dict(), self.MODEL_FILE)
+                
+            #     # Update graph
+            #     current_time = datetime.now()
+            #     if current_time - last_graph_update_time > timedelta(seconds=10):
+            #         self.save_graph(rewards_per_episode, epsilon_history)
+            #         last_graph_update_time = current_time
+
+            #     # If enough experience has been collected, update network in each step
+            #     if len(memory) > self.mini_batch_size:
+            #         # Sample experience from memory
+            #         mini_batch = memory.sample(self.mini_batch_size)
+            #         self.optimize(mini_batch, policy_dqn, target_dqn)
+
+            #         # Decay epsilon
+            #         epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
+            #         epsilon_history.append(epsilon)
+
+            #         # Copy policy network to target network
+            #         if step_count > self.network_sync_rate:
+            #             target_dqn.load_state_dict(policy_dqn.state_dict())
+            #             step_count = 0
 
     def save_graph(self, rewards_per_episode, epsilon_history):
         fig = plt.figure(1)
