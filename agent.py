@@ -34,14 +34,16 @@ class Agent:
         self.epsilon_init = hyperparameters["epsilon_init"]
         self.epsilon_decay = hyperparameters["epsilon_decay"]
         self.epsilon_min = hyperparameters["epsilon_min"]
+        self.tau = hyperparameters["tau"]
         self.network_sync_rate = hyperparameters["network_sync_rate"]
         self.learning_rate = hyperparameters["learning_rate"]
         self.discount_factor_gamma = hyperparameters["discount_factor_gamma"]
         self.max_episode = hyperparameters["max_episode"]
         self.fc1_nodes = hyperparameters["fc1_nodes"]
-        self.env_make_params = hyperparameters.get("env_make_params",{})
+        self.use_soft_update = hyperparameters["use_soft_update"]
         self.enable_double_dqn = hyperparameters["enable_double_dqn"]
         self.enable_dueling_dqn = hyperparameters["enable_dueling_dqn"]
+        self.env_make_params = hyperparameters.get("env_make_params",{})
 
         self.loss_fn = torch.nn.MSELoss()
         self.optimizer = None
@@ -62,6 +64,7 @@ class Agent:
 
         # env = gymnasium.make(self.env_id, render_mode="human" if render else None)
         env = gymnasium.make(self.env_id, render_mode="human" if render else None, **self.env_make_params)
+        # env = gymnasium.make(self.env_id, continuous=False, gravity=-10.0, enable_wind=False, wind_power=15.0, turbulence_power=1.5)
 
         num_states = env.observation_space.shape[0]
         num_actions = env.action_space.n
@@ -128,17 +131,21 @@ class Agent:
                             mini_batch = memory.sample(self.mini_batch_size)
                             self.optimize(mini_batch, policy_dqn, target_dqn)
                         
-                        # Decay epsilon
-                        epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
-                        epsilon_history.append(epsilon)
-                        
                         # Copy policy network to target network
-                        step_count += 1
-                        if step_count > self.network_sync_rate:
-                            target_dqn.load_state_dict(policy_dqn.state_dict())
-                            step_count = 0
-
+                        if self.use_soft_update:
+                            for target_param, policy_param in zip(target_dqn.parameters(), policy_dqn.parameters()):
+                                target_param.data.copy_(target_param.data * (1.0 - self.tau) + policy_param.data * self.tau)
+                        else:
+                            step_count += 1
+                            if step_count > self.network_sync_rate:
+                                target_dqn.load_state_dict(policy_dqn.state_dict())
+                                step_count = 0
+                                
                 state = new_state
+
+            # Decay epsilon
+            epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
+            epsilon_history.append(epsilon)
 
             rewards_per_episode.append(episode_reward)
 
@@ -156,45 +163,6 @@ class Agent:
                     last_graph_update_time = current_time
 
         env.close()      
-              
-                    # Increment step count
-            #         step_count += 1
-
-            #     # Move to new state
-            #     state = new_state
-
-            # rewards_per_episode.append(episode_reward)
-
-            # Save model when new best reward is obtained
-            # if is_training:
-            #     if episode % 1000 == 0:
-            #         log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
-            #         print(log_message)
-            #         with open(self.LOG_FILE, "a") as file:
-            #             file.write(log_message + '\n')
-
-            #         torch.save(policy_dqn.state_dict(), self.MODEL_FILE)
-                
-            #     # Update graph
-            #     current_time = datetime.now()
-            #     if current_time - last_graph_update_time > timedelta(seconds=10):
-            #         self.save_graph(rewards_per_episode, epsilon_history)
-            #         last_graph_update_time = current_time
-
-            #     # If enough experience has been collected, update network in each step
-            #     if len(memory) > self.mini_batch_size:
-            #         # Sample experience from memory
-            #         mini_batch = memory.sample(self.mini_batch_size)
-            #         self.optimize(mini_batch, policy_dqn, target_dqn)
-
-            #         # Decay epsilon
-            #         epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
-            #         epsilon_history.append(epsilon)
-
-            #         # Copy policy network to target network
-            #         if step_count > self.network_sync_rate:
-            #             target_dqn.load_state_dict(policy_dqn.state_dict())
-            #             step_count = 0
 
     def save_graph(self, rewards_per_episode, epsilon_history):
         fig = plt.figure(1)
@@ -221,15 +189,6 @@ class Agent:
         plt.close(fig)
 
     def optimize(self, mini_batch, policy_dqn, target_dqn):
-        # for state, action, new_state, reward, terminated in mini_batch:
-        #     if terminated:
-        #         target_q = reward
-        #     else:
-        #         with torch.no_grad():
-        #             target_q = reward + self.discount_factor_gamma * target_dqn(new_state).max()
-
-        #     current_q = policy_dqn(state)
-
         # Transpose the list of experiences and separate each element
         states, actions, new_states, rewards, terminations = zip(*mini_batch)
 
@@ -248,7 +207,7 @@ class Agent:
             if self.enable_double_dqn:
                 best_actions_from_policy = policy_dqn(new_states).argmax(dim=1)
 
-                target_q = rewards + (1 - terminations) * self.discount_factor_gamma * target_dqn(new_states).gather(dim=1, index=best_actions_from_policy.unsqueeze(dim=1)).squeeze()
+                target_q = rewards + (1 - terminations) * self.discount_factor_gamma * target_dqn(new_states).gather(dim=1, index=best_actions_from_policy.unsqueeze(dim=1)).squeeze(dim=1)
             else:
                 # Calculate target Q values
                 target_q = rewards + (1 - terminations) * self.discount_factor_gamma * target_dqn(new_states).max(dim=1)[0]
