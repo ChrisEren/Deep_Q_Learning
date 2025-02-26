@@ -25,7 +25,7 @@ flappybird_dqn:
   network_sync_rate: 500
   learning_rate: 0.00025
   discount_factor_gamma: 0.99
-  max_episode: 200000
+  max_episode: 150000
   fc1_nodes: 256
   use_soft_update: True
   enable_double_dqn: False
@@ -36,15 +36,18 @@ flappybird_dqn:
 flappybird_double:
   env_id: FlappyBird-v0
   replay_memory_size: 100000
-  mini_batch_size: 32
-  epsilon_init: 1
+  mini_batch_size: 64
+  num_updates_per_step: 1
+  epsilon_init: 0.5
   epsilon_decay: 0.9999
-  epsilon_min: 0.05
-  network_sync_rate: 1000
-  learning_rate: 0.0001
+  epsilon_min: 0.01
+  tau: 0.005
+  network_sync_rate: 500
+  learning_rate: 0.00025
   discount_factor_gamma: 0.99
-  max_episode: 200000
+  max_episode: 150000
   fc1_nodes: 256
+  use_soft_update: True
   enable_double_dqn: True
   enable_dueling_dqn: False
   env_make_params:
@@ -53,15 +56,18 @@ flappybird_double:
 flappybird_dueling:
   env_id: FlappyBird-v0
   replay_memory_size: 100000
-  mini_batch_size: 32
-  epsilon_init: 1
+  mini_batch_size: 64
+  num_updates_per_step: 1
+  epsilon_init: 0.5
   epsilon_decay: 0.9999
-  epsilon_min: 0.05
-  network_sync_rate: 1000
-  learning_rate: 0.0001
+  epsilon_min: 0.01
+  tau: 0.005
+  network_sync_rate: 500
+  learning_rate: 0.00025
   discount_factor_gamma: 0.99
-  max_episode: 200000
+  max_episode: 150000
   fc1_nodes: 256
+  use_soft_update: True
   enable_double_dqn: False
   enable_dueling_dqn: True
   env_make_params:
@@ -70,15 +76,18 @@ flappybird_dueling:
 flappybird_best:
   env_id: FlappyBird-v0
   replay_memory_size: 100000
-  mini_batch_size: 32
-  epsilon_init: 1
+  mini_batch_size: 64
+  num_updates_per_step: 1
+  epsilon_init: 0.5
   epsilon_decay: 0.9999
-  epsilon_min: 0.05
-  network_sync_rate: 1000
-  learning_rate: 0.0001
+  epsilon_min: 0.01
+  tau: 0.005
+  network_sync_rate: 500
+  learning_rate: 0.00025
   discount_factor_gamma: 0.99
   max_episode: 150000
   fc1_nodes: 256
+  use_soft_update: True
   enable_double_dqn: True
   enable_dueling_dqn: True
   env_make_params:
