@@ -143,9 +143,10 @@ class Agent:
                                 
                 state = new_state
 
-            # Decay epsilon
-            epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
-            epsilon_history.append(epsilon)
+            if is_training:
+                # Decay epsilon
+                epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
+                epsilon_history.append(epsilon)
 
             rewards_per_episode.append(episode_reward)
 
