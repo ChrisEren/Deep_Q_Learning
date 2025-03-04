@@ -62,6 +62,9 @@ class Agent:
             with open(self.LOG_FILE, "w") as file:
                 file.write(log_message + '\n')
 
+            # List to keep track of TD Loss
+            td_loss_history = []
+
         # env = gymnasium.make(self.env_id, render_mode="human" if render else None)
         env = gymnasium.make(self.env_id, render_mode="human" if render else None, **self.env_make_params)
         # env = gymnasium.make(self.env_id, continuous=False, gravity=-10.0, enable_wind=False, wind_power=15.0, turbulence_power=1.5)
@@ -86,9 +89,6 @@ class Agent:
 
             # Policy network optimizer
             self.optimizer = torch.optim.Adam(policy_dqn.parameters(), lr=self.learning_rate)
-
-            # List to keep track of epsilon decay
-            epsilon_history = []
         else:
             # Load learned policy
             policy_dqn.load_state_dict(torch.load(self.MODEL_FILE))
@@ -96,11 +96,13 @@ class Agent:
 
         for episode in range(self.max_episode):
             state, _ = env.reset()
-            state = torch.tensor(state, dtype=torch.float, device=device)
+            state = torch.tensor(state, dtype=torch.float)
 
             terminated = False
             truncated = False
             episode_reward = 0.0
+
+            episode_losses = []
 
             while not (terminated or truncated):
                 # Next action:
@@ -110,7 +112,7 @@ class Agent:
                     action = torch.tensor(action, dtype=torch.int64, device=device)
                 else:
                     with torch.no_grad():
-                        action = policy_dqn(state.unsqueeze(dim=0)).squeeze().argmax()
+                        action = policy_dqn(state.unsqueeze(dim=0).to(device)).squeeze().argmax()
 
                 # Processing:
                 new_state, reward, terminated, truncated, info = env.step(action.item())
@@ -119,17 +121,18 @@ class Agent:
                 episode_reward += reward
 
                 # Convert new state and reward to tensors on device:
-                new_state = torch.tensor(new_state, dtype=torch.float, device=device)
-                reward = torch.tensor(reward, dtype=torch.float, device=device)
+                new_state = torch.tensor(new_state, dtype=torch.float)
+                reward = torch.tensor(reward, dtype=torch.float)
 
                 if is_training:
                     # Save experience to memory
-                    memory.append((state, action, new_state, reward, terminated))
+                    memory.append((state, action.cpu(), new_state, reward, terminated))
                     
                     if len(memory) > self.mini_batch_size:
                         for _ in range(self.num_updates_per_step):
                             mini_batch = memory.sample(self.mini_batch_size)
-                            self.optimize(mini_batch, policy_dqn, target_dqn)
+                            loss_value = self.optimize(mini_batch, policy_dqn, target_dqn)
+                            episode_losses.append(loss_value)
                         
                         # Copy policy network to target network
                         if self.use_soft_update:
@@ -144,9 +147,14 @@ class Agent:
                 state = new_state
 
             if is_training:
+                if episode_losses:
+                    avg_loss = sum(episode_losses) / len(episode_losses)
+                else:
+                    avg_loss = 0.0
+                td_loss_history.append(avg_loss)
+
                 # Decay epsilon
                 epsilon = max(epsilon * self.epsilon_decay, self.epsilon_min)
-                epsilon_history.append(epsilon)
 
             rewards_per_episode.append(episode_reward)
 
@@ -160,12 +168,12 @@ class Agent:
             if is_training:
                 current_time = datetime.now()
                 if current_time - last_graph_update_time > timedelta(seconds=10):
-                    self.save_graph(rewards_per_episode, epsilon_history)
+                    self.save_graph(rewards_per_episode, td_loss_history)
                     last_graph_update_time = current_time
 
         env.close()      
 
-    def save_graph(self, rewards_per_episode, epsilon_history):
+    def save_graph(self, rewards_per_episode, td_loss_history):
         fig = plt.figure(1)
 
         # Plot average rewards vs episodes
@@ -179,9 +187,9 @@ class Agent:
 
         # Plot epsilon decay vs episodes
         plt.subplot(1, 2, 2)
-        plt.xlabel("Time Steps")
-        plt.ylabel("Epsilon Decay")
-        plt.plot(epsilon_history)
+        plt.xlabel("Episodes")
+        plt.ylabel("TD Loss")
+        plt.plot(td_loss_history)
 
         plt.subplots_adjust(wspace=1.0, hspace=1.0)
 
@@ -194,15 +202,15 @@ class Agent:
         states, actions, new_states, rewards, terminations = zip(*mini_batch)
 
         # Stack tensors to create batch tensors
-        states = torch.stack(states)
+        states = torch.stack(states).to(device)
 
-        actions = torch.stack(actions)
+        actions = torch.stack(actions).to(device)
 
-        new_states = torch.stack(new_states)
+        new_states = torch.stack(new_states).to(device)
 
-        rewards = torch.stack(rewards)
+        rewards = torch.stack(rewards).to(device)
 
-        terminations = torch.tensor(terminations).float().to(device)
+        terminations = torch.tensor(terminations, dtype=torch.float).to(device)
 
         with torch.no_grad():
             if self.enable_double_dqn:
@@ -223,6 +231,8 @@ class Agent:
         loss.backward()               # Compute gradients
         torch.nn.utils.clip_grad_norm_(policy_dqn.parameters(), max_norm=1.0)
         self.optimizer.step()         # Update weights and biases
+
+        return loss.item()
 
 if __name__ == "__main__":
     # Parse command line inputs
