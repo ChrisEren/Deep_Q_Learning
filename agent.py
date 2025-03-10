@@ -6,7 +6,7 @@ import numpy as np
 import matplotlib
 import matplotlib.pyplot as plt
 import argparse
-import flappy_bird_gymnasium
+# import flappy_bird_gymnasium
 import gymnasium
 from dqn import DQN
 from experience_replay import ReplayMemory
@@ -28,21 +28,22 @@ class Agent:
         self.hyperparameters_set = hyperparameters_set
 
         self.env_id = hyperparameters["env_id"]
-        self.replay_memory_size = hyperparameters["replay_memory_size"]
-        self.mini_batch_size = hyperparameters["mini_batch_size"]
-        self.num_updates_per_step = hyperparameters["num_updates_per_step"]
-        self.epsilon_init = hyperparameters["epsilon_init"]
-        self.epsilon_decay = hyperparameters["epsilon_decay"]
-        self.epsilon_min = hyperparameters["epsilon_min"]
-        self.tau = hyperparameters["tau"]
-        self.network_sync_rate = hyperparameters["network_sync_rate"]
-        self.learning_rate = hyperparameters["learning_rate"]
-        self.discount_factor_gamma = hyperparameters["discount_factor_gamma"]
-        self.max_episode = hyperparameters["max_episode"]
-        self.fc1_nodes = hyperparameters["fc1_nodes"]
-        self.use_soft_update = hyperparameters["use_soft_update"]
-        self.enable_double_dqn = hyperparameters["enable_double_dqn"]
-        self.enable_dueling_dqn = hyperparameters["enable_dueling_dqn"]
+        self.replay_memory_size = hyperparameters.get("replay_memory_size", 100000)
+        self.mini_batch_size = hyperparameters.get("mini_batch_size", 64)
+        self.num_updates_per_step = hyperparameters.get("num_updates_per_step", 1)
+        self.epsilon_init = hyperparameters.get("epsilon_init", 0.5)
+        self.epsilon_decay = hyperparameters.get("epsilon_decay", 0.9999)
+        self.epsilon_min = hyperparameters.get("epsilon_min", 0.01)
+        self.tau = hyperparameters.get("tau", 0.001)
+        self.network_sync_rate = hyperparameters.get("network_sync_rate", 1000)
+        self.learning_rate = hyperparameters.get("learning_rate", 0.0005)
+        self.discount_factor_gamma = hyperparameters.get("discount_factor_gamma", 0.99)
+        self.max_timestep = hyperparameters.get("max_timestep", 1000)
+        self.max_episode = hyperparameters.get("max_episode", 100000)
+        self.fc1_nodes = hyperparameters.get("fc1_nodes", 256)
+        self.use_soft_update = hyperparameters.get("use_soft_update", True)
+        self.enable_double_dqn = hyperparameters.get("enable_double_dqn", False)
+        self.enable_dueling_dqn = hyperparameters.get("enable_dueling_dqn", False)
         self.env_make_params = hyperparameters.get("env_make_params",{})
 
         self.loss_fn = torch.nn.MSELoss()
@@ -66,8 +67,8 @@ class Agent:
             td_loss_history = []
 
         # env = gymnasium.make(self.env_id, render_mode="human" if render else None)
-        env = gymnasium.make(self.env_id, render_mode="human" if render else None, **self.env_make_params)
-        # env = gymnasium.make(self.env_id, continuous=False, gravity=-10.0, enable_wind=False, wind_power=15.0, turbulence_power=1.5)
+        # env = gymnasium.make(self.env_id, render_mode="human" if render else None, **self.env_make_params)
+        env = gymnasium.make(self.env_id, render_mode="human" if render else None,**self.env_make_params)
 
         num_states = env.observation_space.shape[0]
         num_actions = env.action_space.n
@@ -101,10 +102,13 @@ class Agent:
             terminated = False
             truncated = False
             episode_reward = 0.0
+            timestep = 0
 
             episode_losses = []
 
-            while not (terminated or truncated):
+            while not (terminated or truncated) and timestep < self.max_timestep:
+                timestep += 1
+
                 # Next action:
                 # (feed the observation to your agent here)
                 if is_training and random.random() < epsilon:
@@ -145,6 +149,9 @@ class Agent:
                                 step_count = 0
                                 
                 state = new_state
+
+                if timestep >= self.max_timestep:
+                    truncated = True
 
             if is_training:
                 if episode_losses:
