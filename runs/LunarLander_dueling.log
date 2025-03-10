@@ -1,0 +1,6 @@
+03-11 00:51:11: Training starting...
+03-11 00:51:12: Episode: 0, Reward: -215.3, Epsilon: 0.3496
+03-11 01:16:26: Episode: 1000, Reward: 42.4, Epsilon: 0.1286
+03-11 01:27:47: Episode: 2000, Reward: 267.9, Epsilon: 0.0473
+03-11 01:36:59: Episode: 3000, Reward: 278.5, Epsilon: 0.0174
+03-11 01:46:32: Episode: 4000, Reward: 73.4, Epsilon: 0.0100

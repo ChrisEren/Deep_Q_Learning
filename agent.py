@@ -97,7 +97,7 @@ class Agent:
 
         for episode in range(self.max_episode):
             state, _ = env.reset()
-            state = torch.tensor(state, dtype=torch.float)
+            state = torch.tensor(state, dtype=torch.float).to(device)
 
             terminated = False
             truncated = False
@@ -113,7 +113,7 @@ class Agent:
                 # (feed the observation to your agent here)
                 if is_training and random.random() < epsilon:
                     action = env.action_space.sample()
-                    action = torch.tensor(action, dtype=torch.int64, device=device)
+                    action = torch.tensor(action, dtype=torch.int64).to(device)
                 else:
                     with torch.no_grad():
                         action = policy_dqn(state.unsqueeze(dim=0).to(device)).squeeze().argmax()
@@ -125,12 +125,12 @@ class Agent:
                 episode_reward += reward
 
                 # Convert new state and reward to tensors on device:
-                new_state = torch.tensor(new_state, dtype=torch.float)
-                reward = torch.tensor(reward, dtype=torch.float)
+                new_state = torch.tensor(new_state, dtype=torch.float).to(device)
+                reward = torch.tensor(reward, dtype=torch.float).to(device)
 
                 if is_training:
                     # Save experience to memory
-                    memory.append((state, action.cpu(), new_state, reward, terminated))
+                    memory.append((state, action, new_state, reward, terminated))
                     
                     if len(memory) > self.mini_batch_size:
                         for _ in range(self.num_updates_per_step):
@@ -209,13 +209,13 @@ class Agent:
         states, actions, new_states, rewards, terminations = zip(*mini_batch)
 
         # Stack tensors to create batch tensors
-        states = torch.stack(states).to(device)
+        states = torch.stack(states)
 
-        actions = torch.stack(actions).to(device)
+        actions = torch.stack(actions)
 
-        new_states = torch.stack(new_states).to(device)
+        new_states = torch.stack(new_states)
 
-        rewards = torch.stack(rewards).to(device)
+        rewards = torch.stack(rewards)
 
         terminations = torch.tensor(terminations, dtype=torch.float).to(device)
 
