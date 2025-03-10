@@ -35,10 +35,12 @@ class Agent:
         self.epsilon_decay = hyperparameters["epsilon_decay"]
         self.epsilon_min = hyperparameters["epsilon_min"]
         self.tau = hyperparameters["tau"]
+        self.network_sync_rate = hyperparameters["network_sync_rate"]
         self.learning_rate = hyperparameters["learning_rate"]
         self.discount_factor_gamma = hyperparameters["discount_factor_gamma"]
         self.max_episode = hyperparameters["max_episode"]
         self.fc1_nodes = hyperparameters["fc1_nodes"]
+        self.use_soft_update = hyperparameters["use_soft_update"]
         self.enable_double_dqn = hyperparameters["enable_double_dqn"]
         self.enable_dueling_dqn = hyperparameters["enable_dueling_dqn"]
         self.env_make_params = hyperparameters.get("env_make_params",{})
@@ -81,6 +83,9 @@ class Agent:
 
             target_dqn = DQN(num_states, num_actions, self.fc1_nodes, self.enable_dueling_dqn).to(device)
             target_dqn.load_state_dict(policy_dqn.state_dict())
+
+            # Track number of steps taken. Used for syncing policy => target network
+            step_count = 0
 
             # Policy network optimizer
             self.optimizer = torch.optim.Adam(policy_dqn.parameters(), lr=self.learning_rate)
@@ -130,8 +135,14 @@ class Agent:
                             episode_losses.append(loss_value)
                         
                         # Copy policy network to target network
-                        for target_param, policy_param in zip(target_dqn.parameters(), policy_dqn.parameters()):
-                            target_param.data.copy_(target_param.data * (1.0 - self.tau) + policy_param.data * self.tau)
+                        if self.use_soft_update:
+                            for target_param, policy_param in zip(target_dqn.parameters(), policy_dqn.parameters()):
+                                target_param.data.copy_(target_param.data * (1.0 - self.tau) + policy_param.data * self.tau)
+                        else:
+                            step_count += 1
+                            if step_count > self.network_sync_rate:
+                                target_dqn.load_state_dict(policy_dqn.state_dict())
+                                step_count = 0
                                 
                 state = new_state
 
@@ -147,7 +158,7 @@ class Agent:
 
             rewards_per_episode.append(episode_reward)
 
-            if is_training and episode % 10000 == 0:
+            if is_training and episode % 1000 == 0:
                 log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
                 print(log_message)
                 with open(self.LOG_FILE, "a") as file:
