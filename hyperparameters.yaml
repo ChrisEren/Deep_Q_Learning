@@ -29,7 +29,7 @@ LunarLander_dqn:
   learning_rate: 0.0003
   discount_factor_gamma: 0.99
   max_timestep: 1000
-  max_episode: 5000
+  max_episode: 4000
   fc1_nodes: 64
   use_soft_update: True
   enable_double_dqn: False

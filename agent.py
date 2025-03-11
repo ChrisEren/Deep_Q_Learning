@@ -165,7 +165,7 @@ class Agent:
 
             rewards_per_episode.append(episode_reward)
 
-            if is_training and episode % 1000 == 0:
+            if is_training and episode % 100 == 0:
                 log_message = f"{datetime.now().strftime('%m-%d %H:%M:%S')}: Episode: {episode}, Reward: {episode_reward:0.1f}, Epsilon: {epsilon:0.4f}"
                 print(log_message)
                 with open(self.LOG_FILE, "a") as file:
@@ -186,7 +186,7 @@ class Agent:
         # Plot average rewards vs episodes
         mean_rewards = np.zeros(len(rewards_per_episode))
         for i in range(len(mean_rewards)):
-            mean_rewards[i] = np.mean(rewards_per_episode[max(0, i-999):(i+1)])
+            mean_rewards[i] = np.mean(rewards_per_episode[max(0, i-99):(i+1)])
         plt.subplot(1, 2, 1)
         plt.xlabel("Episodes")
         plt.ylabel("Mean Rewards")
